@@ -1,6 +1,11 @@
 WHMCS CoinGate Payment Gateway
 ============================
 
+v2.1.0
+----
+* Callback now accepts only CoinGate orders created by this plugin (verified with a per-order token) and credits only that order's amount.
+* Orders created before v2.1.0 are rejected by the callback: check them in CoinGate and mark the invoice paid manually.
+
 v2.0.2
 ----
 * Removed deprecated “Receive Currency” setting. Settlement currency is now managed under API App → Currency Settings.
