@@ -4,6 +4,10 @@ Accept cryptocurrency payments on your WHMCS website.
 
 Read the module installation instructions below to get started with CoinGate payment gateway for your shop.
 
+## Requirements
+
+Tested on WHMCS 8.13.9 (PHP 8.2) and WHMCS 9.1.3 (PHP 8.4).
+
 ## Install
 
 Sign up for CoinGate account at <https://coingate.com> for production and <https://sandbox.coingate.com> for testing (sandbox) environment.
