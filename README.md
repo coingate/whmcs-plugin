@@ -18,8 +18,10 @@ Please note, that for "Test" mode you **must** generate separate API credentials
 
 1. Download <https://github.com/coingate/whmcs-plugin/releases/download/v2.0.2/coingate-whmcs-2.0.2.zip>
 2. Extract ZIP archive and upload files to web root.
-3. In admin panel, go to **Setup » Payments » Payment Gateways** and select **All Payment Gateways**. Click **CoinGate**.
-4. Inside *CoinGate* block fill the [API Credentials](https://support.coingate.com/en/42/how-can-i-create-coingate-api-credentials) (*Auth Token*) and other fields. Click **Save Changes**.
+3. Activate the gateway in the admin panel:
+   - **WHMCS 8:** go to **Setup » Payments » Payment Gateways**, select **All Payment Gateways** and click **CoinGate**.
+   - **WHMCS 9:** go to **Configuration » Apps & Integrations**, search for **CoinGate**, open it and click **Activate**.
+4. Inside *CoinGate* block fill the [API Credentials](https://support.coingate.com/en/42/how-can-i-create-coingate-api-credentials) (*Auth Token*) and other fields. Click **Save Changes**. To change these settings later, go to **Payment Gateways** (WHMCS 9: **Configuration » Payment Gateways**, then click the edit icon on the *CoinGate* row).
 
 
 ### Upgrading from v1.* to v2.*
