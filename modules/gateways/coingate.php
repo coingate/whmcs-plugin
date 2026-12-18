@@ -252,8 +252,9 @@ function coingate_link(array $params)
 
     } catch (PDOException $e) {
 
-        // Database errors carry the SQL and its bindings (the token): log them, show the customer a generic message.
-        logActivity('CoinGate: ' . $e->getMessage());
+        // Log the driver error, not the query exception: its message carries the bindings (the token). Show the customer a generic message.
+        $cause = $e->getPrevious() ?: $e;
+        logActivity('CoinGate: ' . $cause->getMessage());
         $htmlOutput = '<h2>The payment could not be started.</h2>';
         $htmlOutput .= '<h3>Please contact merchant for further details.</h3>';
 

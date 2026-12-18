@@ -7,6 +7,7 @@ Read the module installation instructions below to get started with CoinGate pay
 ## Requirements
 
 Tested on WHMCS 8.13.9 (PHP 8.2) and WHMCS 9.1.3 (PHP 8.4).
+Needs a single-node MySQL or MariaDB database: the callback uses `GET_LOCK`, which Galera clusters don't support.
 
 ## Install
 
