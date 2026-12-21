@@ -17,7 +17,7 @@ Please note, that for "Test" mode you **must** generate separate API credentials
 
 ### via FTP
 
-1. Download <https://github.com/coingate/whmcs-plugin/releases/download/v2.0.2/coingate-whmcs-2.0.2.zip>
+1. Download <https://github.com/coingate/whmcs-plugin/releases/download/v2.1.0/coingate-whmcs-2.1.0.zip>
 2. Extract ZIP archive and upload files to web root.
 3. Activate the gateway in the admin panel:
    - **WHMCS 8:** go to **Setup » Payments » Payment Gateways**, select **All Payment Gateways** and click **CoinGate**.
