@@ -18,7 +18,25 @@ if (! $gatewayParams['type']) {
     die('Module not activated.');
 }
 
-$transactionId = $_POST['id'];
+/**
+ * Reject the callback: log it to the Gateway Log, answer HTTP 400 and stop.
+ *
+ * @param string $gatewayName Display label
+ * @param string $reason      Why the callback was rejected
+ */
+function coingate_reject_callback($gatewayName, $reason)
+{
+    logTransaction($gatewayName, ['reason' => $reason] + $_POST, 'Rejected');
+    http_response_code(400);
+    die($reason);
+}
+
+$transactionId = (string) ($_POST['id'] ?? '');
+
+// Canonical ids only: checkCbTransID compares the id as a string, so "0123" or "123\n" would pass it for a paid "123" (\z: $ also matches before a final newline).
+if (!preg_match('/^[1-9][0-9]*\z/', $transactionId)) {
+    coingate_reject_callback($gatewayParams['name'], 'Invalid order id.');
+}
 
 /**
  * Check Callback Transaction ID.
@@ -30,6 +48,32 @@ $transactionId = $_POST['id'];
  *
  * @param string $transactionId Unique Transaction ID
  */
+checkCbTransID($transactionId);
+
+// Accept only orders this install created (coingate_link records them with the token it sent).
+$recordedOrder = Capsule::schema()->hasTable('mod_coingate_orders')
+    ? Capsule::table('mod_coingate_orders')->where('cg_order_id', $transactionId)->first()
+    : null;
+
+if (!$recordedOrder) {
+    coingate_reject_callback(
+        $gatewayParams['name'],
+        'CoinGate order ' . $transactionId . ' was not created by this install. If it was created before v2.1.0, '
+            . 'check it in CoinGate and mark the invoice paid manually.'
+    );
+}
+
+if (!hash_equals($recordedOrder->token, (string) ($_POST['token'] ?? ''))) {
+    coingate_reject_callback($gatewayParams['name'], 'Invalid token.');
+}
+
+// One callback per order at a time: checkCbTransID and addInvoicePayment are not atomic, and a repeat would
+// credit the recorded amount again. MySQL releases the lock when this request's connection closes.
+// Wait at most 10 s: CoinGate drops a callback after 20 s, so a busy answer must reach it before then.
+$lock = Capsule::connection()->selectOne('SELECT GET_LOCK(?, 10) AS locked', ['coingate_' . sha1($recordedOrder->token)]);
+if (!$lock || !$lock->locked) {
+    coingate_reject_callback($gatewayParams['name'], 'Order is being processed by another callback. CoinGate will retry.');
+}
 checkCbTransID($transactionId);
 
 // ------------------------------------------------------------------
@@ -44,6 +88,13 @@ $client = new CoinGate\Client(
 
 $order = $client->order->get($transactionId);
 
+if ((string) $order->order_id !== (string) $recordedOrder->invoice_id
+    || $order->price_currency !== $recordedOrder->price_currency
+    || number_format($order->price_amount, 8, '.', '') !== number_format($recordedOrder->price_amount, 8, '.', '')
+) {
+    coingate_reject_callback($gatewayParams['name'], 'CoinGate order does not match the recorded order.');
+}
+
 /**
  * Validate Callback Invoice ID.
  *
@@ -57,7 +108,7 @@ $order = $client->order->get($transactionId);
  * @param int $invoiceId Invoice ID
  * @param string $gatewayName Gateway Name
  */
-$invoiceId = checkCbInvoiceID($order->order_id, $gatewayParams['name']);
+$invoiceId = checkCbInvoiceID($recordedOrder->invoice_id, $gatewayParams['name']);
 
 /**
  * Log Transaction.
@@ -109,14 +160,14 @@ elseif ($order->status == 'paid') {
      *
      * @param int $invoiceId         Invoice ID
      * @param string $transactionId  Transaction ID
-     * @param float $paymentAmount   Amount paid (defaults to full balance)
+     * @param float $paymentAmount   Amount paid (the invoice balance when the order was created)
      * @param float $paymentFee      Payment fee (optional)
      * @param string $gatewayModule  Gateway module name
      */
     addInvoicePayment(
         $invoiceId,
         $transactionId,
-        null,
+        $recordedOrder->invoice_amount,
         0,
         $gatewayModuleName
     );

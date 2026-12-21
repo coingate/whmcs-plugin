@@ -6,6 +6,8 @@ if (! defined('WHMCS')) {
 
 require_once __DIR__ . '/coingate/client.php';
 
+use WHMCS\Database\Capsule;
+
 /**
  * Define module related meta data.
  *
@@ -188,6 +190,30 @@ function coingate_link(array $params)
 
     try {
 
+        // The callback accepts only orders recorded here, with the token sent to CoinGate.
+        $schema = Capsule::schema();
+        if (!$schema->hasTable('mod_coingate_orders')) {
+            try {
+                $schema->create('mod_coingate_orders', function ($table) {
+                    $table->increments('id');
+                    $table->unsignedBigInteger('cg_order_id')->unique();
+                    $table->integer('invoice_id')->index();
+                    $table->string('token', 64);
+                    $table->string('price_amount', 32);
+                    $table->string('price_currency', 10);
+                    $table->decimal('invoice_amount', 16, 2);
+                    $table->dateTime('created_at');
+                });
+            } catch (Exception $e) {
+                // Another request may have created it in the meantime.
+                if (!$schema->hasTable('mod_coingate_orders')) {
+                    throw $e;
+                }
+            }
+        }
+
+        $token = bin2hex(random_bytes(32));
+
         $orderParams = [
             'order_id' => $invoiceId,
             'price_amount' => number_format($amount, 8, '.', ''),
@@ -196,7 +222,8 @@ function coingate_link(array $params)
             'callback_url'      => $systemUrl . '/modules/gateways/callback/' . $moduleName . '.php',
             'success_url'       => $systemUrl . '/viewinvoice.php?id=' . $invoiceId,
             'title'             => $companyName,
-            'description'       => $description
+            'description'       => $description,
+            'token'             => $token
         ];
 
         // Add shopper details if enabled
@@ -209,9 +236,27 @@ function coingate_link(array $params)
 
         $order = $client->order->create($orderParams);
 
+        Capsule::table('mod_coingate_orders')->insert([
+            'cg_order_id' => $order->id,
+            'invoice_id' => $invoiceId,
+            'token' => $token,
+            'price_amount' => $orderParams['price_amount'],
+            'price_currency' => $order->price_currency,
+            'invoice_amount' => localAPI('GetInvoice', ['invoiceid' => $invoiceId])['balance'],
+            'created_at' => date('Y-m-d H:i:s'),
+        ]);
+
         $htmlOutput = '<form action="' . $order->payment_url . '" method="GET">';
         $htmlOutput .= '<input type="submit" value="' . $langPayNow . '" />';
         $htmlOutput .= '</form>';
+
+    } catch (PDOException $e) {
+
+        // Log the driver error, not the query exception: its message carries the bindings (the token). Show the customer a generic message.
+        $cause = $e->getPrevious() ?: $e;
+        logActivity('CoinGate: ' . $cause->getMessage());
+        $htmlOutput = '<h2>The payment could not be started.</h2>';
+        $htmlOutput .= '<h3>Please contact merchant for further details.</h3>';
 
     } catch (Exception $e) {
 
